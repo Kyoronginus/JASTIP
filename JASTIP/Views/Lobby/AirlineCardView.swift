@@ -131,7 +131,7 @@ struct AirlineCardView: View {
         let dayWord = viewModel.totalRounds == 1 ? "day" : "days"
 
         return VStack(alignment: .trailing, spacing: 14) {
-            (Text("flying back in ") + Text("\(viewModel.totalRounds) \(dayWord)").bold())
+            (Text("flying back in **\(viewModel.totalRounds) \(dayWord)**"))
                 .font(.system(size: 36, weight: .regular))
                 .tracking(-0.32)
                 .foregroundStyle(.white)
@@ -197,8 +197,8 @@ private struct LuggageLimitCard: View {
                 .frame(height: imageHeight)
                 .frame(height: 70)
 
-            (Text("Max: ").font(.system(size: 19, weight: .regular))
-             + Text("\(maxKg) kg").font(.system(size: 19, weight: .bold)))
+            (Text("Max: **\(maxKg) kg**")
+                .font(.system(size: 19, weight: .regular)))
                 .tracking(-0.32)
                 .foregroundStyle(.black)
                 .lineLimit(1)
