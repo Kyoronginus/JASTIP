@@ -237,20 +237,21 @@ struct ObjectiveView: View {
                     .font(.system(size: 16, weight: .regular))
                     .foregroundStyle(Color("TextActive"))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .frame(height: 48)
             } else if !viewModel.isDraftingObjective {
-                // TAMPILAN NORMAL (SELALU KEMBALI KE SINI SETELAH DRAFT SELESAI)
-                ZStack{
-                    Image("tfback")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 260)
-                    Text(actionBarPrompt)
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundColor(Color("TextActive"))
-                        .offset(x:-20)
-                }
-                .padding(.vertical, 10)
+                Text(actionBarPrompt)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(Color("TextActive"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 48)
+                    .padding(.horizontal, 14)
+//                    .frame(height: 44)
+                    .background(
+                        Image("tfback")
+                            .resizable()
+                    )
                 Button {
                     if !isConfirmingAddOrder {
                         // Tap 1: Masuk mode konfirmasi
@@ -296,22 +297,19 @@ struct ObjectiveView: View {
                 .disabled(!viewModel.canUseTurnAction || !viewModel.isMyTurn)
             } else {
                 // TAMPILAN MODE DRAFTING (Saat memilih kartu)
-                ZStack{
-                    Image("tfback")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 260)
-                    HStack{
-                        Spacer()
-                            .frame(width: 10)
-                        Text(confirmationTemplateText)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(viewModel.selectedOrderIds.isEmpty ? Color("TextDisabled") : Color("TextActive"))
-                        Spacer()
-                    }
-                }
-                .padding(.vertical, 10)
-                
+                Text(confirmationTemplateText)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(viewModel.selectedOrderIds.isEmpty ? Color("TextDisabled") : Color("TextActive"))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 48)
+                    .padding(.horizontal, 14)
+                    .background(
+                        Image("tfback")
+                            .resizable()
+                    )
                 // Tombol Send / Accept Message
                 Button {
                     confirmSelectedDraftOrders()
