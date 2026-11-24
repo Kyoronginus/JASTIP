@@ -25,6 +25,13 @@ struct ObjectiveView: View {
     private var sharedOrders: [JastipOrderModel] {
         viewModel.sharedJastipOrders
     }
+
+    private var initialPersonalOrders: [JastipOrderModel] {
+        let draftedOrderIDs = Set(
+            viewModel.personalDraftHistory.flatMap { $0.acceptedOrders.map(\.id) }
+        )
+        return viewModel.personalJastipOrders.filter { !draftedOrderIDs.contains($0.id) }
+    }
     
     @State private var isConfirmingAddOrder: Bool = false
     private let selectionFeedback = UISelectionFeedbackGenerator()
@@ -102,6 +109,10 @@ struct ObjectiveView: View {
                         
                         // A. 3 SHARED JASTIP ORDERS AWAL
                         ForEach(sharedOrders) { order in
+                            JastipChatBubble(order: validatedOrder(order))
+                        }
+
+                        ForEach(initialPersonalOrders) { order in
                             JastipChatBubble(order: validatedOrder(order))
                         }
                         
@@ -221,23 +232,24 @@ struct ObjectiveView: View {
     // MARK: - Subview: Bottom Action Bar
     private var bottomActionBar: some View {
         HStack(spacing: 10) {
-            if !viewModel.isDraftingObjective {
+            if viewModel.isSoloExhibition {
+                Text("Shared orders only")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(Color("TextActive"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            } else if !viewModel.isDraftingObjective {
                 // TAMPILAN NORMAL (SELALU KEMBALI KE SINI SETELAH DRAFT SELESAI)
                 ZStack{
                     Image("tfback")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 260)
-                    HStack{
-                        Spacer()
-                            .frame(width: 10)
-                        Text(actionBarPrompt)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(Color("TextActive"))
-                        Spacer()
-                    }
+                    Text(actionBarPrompt)
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundColor(Color("TextActive"))
+                        .offset(x:-20)
                 }
-                
                 .padding(.vertical, 10)
                 Button {
                     if !isConfirmingAddOrder {
@@ -352,8 +364,9 @@ struct ObjectiveView: View {
             playNotificationSound: true
         )
         
-        // Kumpulkan semua ID yang sudah pernah ada di shared atau di accepted history
+        // Kumpulkan semua ID yang sudah muncul agar kandidat tidak duplikat.
         var existingIds = Set(sharedOrders.map { $0.id })
+        existingIds.formUnion(viewModel.personalJastipOrders.map(\.id))
         for round in viewModel.personalDraftHistory {
             for order in round.acceptedOrders {
                 existingIds.insert(order.id)

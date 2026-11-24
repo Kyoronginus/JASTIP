@@ -101,7 +101,7 @@ struct JastipChatBubble: View {
                             .foregroundStyle(profileTheme.main)
                         
                         // Subtitle Indikator Tipe Order
-                        Text(order.isPersonal ? "Personal" : "Shared")
+                        Text(order.isPersonal ? "Personal Order" : "Shared Order")
                             .font(.plusJakarta(11, .medium))
                             .foregroundStyle(Color.gray.opacity(0.8))
                     }

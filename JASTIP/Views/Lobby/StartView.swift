@@ -11,6 +11,7 @@ enum StartStep {
     case home
     case inputCode
     case inputName(isHost: Bool)
+    case inputSoloExhibitionName
 }
 
 struct StartView: View {
@@ -66,6 +67,28 @@ struct StartView: View {
                                 withAnimation(.easeInOut(duration: 0.15)) {
                                     step = .inputName(isHost: true)
                                 }
+                            },
+                            onPlayExhibition: {
+                                withAnimation(.easeInOut(duration: 0.15)) {
+                                    step = .inputSoloExhibitionName
+                                }
+                            }
+                        )
+                        .transition(.opacity)
+
+                    case .inputSoloExhibitionName:
+                        InputNameView(
+                            name: $viewModel.playerName,
+                            isHost: false,
+                            isLoading: false,
+                            submitTitle: "Continue",
+                            onBack: {
+                                withAnimation(.easeInOut(duration: 0.15)) {
+                                    step = .home
+                                }
+                            },
+                            onSubmit: {
+                                viewModel.startExhibitionScenario(.randomCase)
                             }
                         )
                         .transition(.opacity)

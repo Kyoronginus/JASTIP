@@ -12,6 +12,7 @@ struct InputNameView: View {
     @Binding var name: String
     var isHost: Bool
     var isLoading: Bool
+    var submitTitle: String? = nil
     var onBack: () -> Void = {}
     var onSubmit: () -> Void
 
@@ -60,7 +61,8 @@ struct InputNameView: View {
             InputNameCard(
                 name: $name,
                 isHost: isHost,
-                isLoading: isLoading
+                isLoading: isLoading,
+                submitTitle: submitTitle
             ) {
                 onSubmit()
             }

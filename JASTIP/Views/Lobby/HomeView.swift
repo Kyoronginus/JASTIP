@@ -11,6 +11,7 @@ import SwiftUI
 struct HomeView: View {
     var onJoinGame: () -> Void
     var onCreateGame: () -> Void
+    var onPlayExhibition: () -> Void
 
     var body: some View {
         VStack(spacing: 24) {
@@ -37,6 +38,16 @@ struct HomeView: View {
                 .buttonStyle(PrimaryButtonStyle(
                     backgroundColor: Color("TaxiYellow150"),
                     foregroundColor: Color("NavyBlack"),
+                    isFullWidth: true
+                ))
+
+                Button("Solo Exhibition") {
+                    onPlayExhibition()
+                }
+                .buttonStyle(PrimaryButtonStyle(
+                    backgroundColor: Color("NavyBlack"),
+                    shadowColor: Color("TaxiYellow850"),
+                    foregroundColor: .white,
                     isFullWidth: true
                 ))
             }
