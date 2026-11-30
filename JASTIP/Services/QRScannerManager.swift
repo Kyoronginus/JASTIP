@@ -24,6 +24,8 @@ class QRScannerManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @ObservationIgnored private var currentInput: AVCaptureDeviceInput?
     @ObservationIgnored private var frontInput: AVCaptureDeviceInput?
     @ObservationIgnored private var backInput: AVCaptureDeviceInput?
+    @ObservationIgnored private var isProbingBackCameraSurface = false
+    @ObservationIgnored private var probeFrameCount = 0
     var currentPosition: AVCaptureDevice.Position = .front
     private(set) var isSwitchingCamera = false
 
@@ -93,8 +95,22 @@ class QRScannerManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     
     func flipCamera() {
         guard !isSwitchingCamera else { return }
+        videoProcessingQueue.async { [weak self] in
+            self?.isProbingBackCameraSurface = false
+        }
         let newPosition: AVCaptureDevice.Position = (currentPosition == .front) ? .back : .front
         setCameraPosition(newPosition)
+    }
+
+    /// Memakai kamera belakang sejenak untuk mendeteksi apakah punggung HP tertutup permukaan meja.
+    /// Jika visual kamera belakang gelap/minim detail, otomatis pindah ke kamera depan.
+    func startWithSurfaceDetectionIfScreenUp() {
+        setCameraPosition(.back)
+        videoProcessingQueue.async { [weak self] in
+            self?.probeFrameCount = 0
+            self?.isProbingBackCameraSurface = true
+        }
+        startScanning()
     }
 
     func setCameraPosition(_ position: AVCaptureDevice.Position) {
@@ -167,6 +183,10 @@ class QRScannerManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
     
     func stopScanning() {
+        videoProcessingQueue.async { [weak self] in
+            self?.isProbingBackCameraSurface = false
+            self?.probeFrameCount = 0
+        }
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
@@ -174,10 +194,16 @@ class QRScannerManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
     
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+
+        if isProbingBackCameraSurface {
+            handleBackCameraSurfaceProbe(pixelBuffer: pixelBuffer)
+            return
+        }
+
         // debounce 1 sec
         guard Date().timeIntervalSince(lastScanTime) > 1.0 else { return }
         guard !isProcessing else { return }
-        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         
         isProcessing = true
         
@@ -205,5 +231,92 @@ class QRScannerManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up)
         try? handler.perform([request])
+    }
+
+    private func handleBackCameraSurfaceProbe(pixelBuffer: CVPixelBuffer) {
+        probeFrameCount += 1
+        // Tunggu ~6 frame (~200ms) agar auto-exposure kamera belakang stabil dulu
+        guard probeFrameCount >= 6 else { return }
+        isProbingBackCameraSurface = false
+
+        let metrics = measureLumaAndEdgeComplexity(in: pixelBuffer)
+        let isRestingOnTable = (metrics.meanLuma < 0.22 && metrics.meanEdgeContrast < 0.035)
+            || (metrics.meanLuma < 0.45 && metrics.meanEdgeContrast < 0.015)
+
+        print(
+            String(
+                format: "QRScanner probe -> meanLuma: %.3f, edgeContrast: %.4f, switchToFront: %@",
+                metrics.meanLuma,
+                metrics.meanEdgeContrast,
+                isRestingOnTable ? "true" : "false"
+            )
+        )
+
+        if isRestingOnTable {
+            setCameraPosition(.front)
+        }
+    }
+
+    private func measureLumaAndEdgeComplexity(in pixelBuffer: CVPixelBuffer) -> (meanLuma: Double, meanEdgeContrast: Double) {
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+
+        let width: Int
+        let height: Int
+        let bytesPerRow: Int
+        let pixelStride: Int
+        let basePointer: UnsafeMutablePointer<UInt8>?
+
+        if CVPixelBufferIsPlanar(pixelBuffer) {
+            width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+            height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+            bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+            pixelStride = 1
+            basePointer = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0)?.assumingMemoryBound(to: UInt8.self)
+        } else {
+            width = CVPixelBufferGetWidth(pixelBuffer)
+            height = CVPixelBufferGetHeight(pixelBuffer)
+            bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+            pixelStride = 4
+            basePointer = CVPixelBufferGetBaseAddress(pixelBuffer)?.assumingMemoryBound(to: UInt8.self)
+        }
+
+        guard let base = basePointer, width > 32, height > 32 else {
+            return (meanLuma: 1.0, meanEdgeContrast: 1.0)
+        }
+
+        let sampleStep = 16
+        var lumaSum = 0
+        var edgeSum = 0
+        var sampleCount = 0
+
+        var y = 0
+        while y < height - sampleStep {
+            let rowPtr = base.advanced(by: y * bytesPerRow)
+            let nextRowPtr = base.advanced(by: (y + sampleStep) * bytesPerRow)
+
+            var x = 0
+            while x < width - sampleStep {
+                let offset = x * pixelStride
+                let center = Int(rowPtr[offset])
+                let right = Int(rowPtr[(x + sampleStep) * pixelStride])
+                let bottom = Int(nextRowPtr[offset])
+
+                lumaSum += center
+                edgeSum += abs(center - right) + abs(center - bottom)
+                sampleCount += 1
+
+                x += sampleStep
+            }
+            y += sampleStep
+        }
+
+        guard sampleCount > 0 else {
+            return (meanLuma: 1.0, meanEdgeContrast: 1.0)
+        }
+
+        let meanLuma = Double(lumaSum) / (Double(sampleCount) * 255.0)
+        let meanEdgeContrast = Double(edgeSum) / (Double(sampleCount) * 2.0 * 255.0)
+        return (meanLuma, meanEdgeContrast)
     }
 }
