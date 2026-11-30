@@ -80,11 +80,15 @@ class QRScannerViewModel {
                 return
             }
 
-            let isPhoneLyingDown = abs(motion.gravity.z) >= 0.92
-            let position: AVCaptureDevice.Position = isPhoneLyingDown ? .front : .back
-
-            self.scanner.setCameraPosition(position)
-            self.scanner.startScanning()
+            // Hanya deteksi permukaan meja jika layar HP menghadap atas (gravity.z negatif).
+            // Jika HP miring atau layar menghadap bawah, langsung pakai kamera belakang.
+            let isScreenFacingUp = motion.gravity.z <= -0.92
+            if isScreenFacingUp {
+                self.scanner.startWithSurfaceDetectionIfScreenUp()
+            } else {
+                self.scanner.setCameraPosition(.back)
+                self.scanner.startScanning()
+            }
         }
     }
     
