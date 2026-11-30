@@ -21,7 +21,7 @@ struct ObjectiveView: View {
     @Bindable var viewModel: GameSessionViewModel
     var onDismissOverride: (() -> Void)? = nil
     
-    // 3 Order awal (Shared) membaca data yang sudah tersinkronisasi dari Firebase/ViewModel
+    // Shared orders are synchronized from Firebase/ViewModel.
     private var sharedOrders: [JastipOrderModel] {
         viewModel.sharedJastipOrders
     }
@@ -107,7 +107,7 @@ struct ObjectiveView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         
-                        // A. 3 SHARED JASTIP ORDERS AWAL
+                        // A. SHARED JASTIP ORDERS
                         ForEach(sharedOrders) { order in
                             JastipChatBubble(order: validatedOrder(order))
                         }

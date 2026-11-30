@@ -16,8 +16,6 @@ enum ExhibitionScenario: Int, CaseIterable, Identifiable {
     case case1
     case case2
     case case3
-    case case4
-    case case5
 
     var id: Int { rawValue }
 
@@ -33,15 +31,11 @@ enum ExhibitionScenario: Int, CaseIterable, Identifiable {
             AirlineCardModel(id: "exhibition-case-2", airlineName: "Fuji Express", maxCapacityKg: 21, maxCarryOnKg: 6, departureTime: "16:00")
         case .case3:
             AirlineCardModel(id: "exhibition-case-3", airlineName: "Seoul Airways", maxCapacityKg: 18, maxCarryOnKg: 7, departureTime: "16:00")
-        case .case4:
-            AirlineCardModel(id: "exhibition-case-4", airlineName: "Pacific Wings", maxCapacityKg: 16, maxCarryOnKg: 5, departureTime: "15:00")
-        case .case5:
-            AirlineCardModel(id: "exhibition-case-5", airlineName: "Singapore Flyer", maxCapacityKg: 20, maxCarryOnKg: 6, departureTime: "15:00")
         }
     }
 
     var startingHour: Int {
-        self == .case4 || self == .case5 ? 13 : 14
+        self == .case1 || self == .case2 ? 13 : 13
     }
 
     var daysToGo: Int { 0 }
@@ -69,20 +63,6 @@ enum ExhibitionScenario: Int, CaseIterable, Identifiable {
                 ExhibitionPieceSeed(pieceID: "JASTIP5-2", luggage: .suitcase, origin: GridCoordinate(x: 0, y: 3), rotation: .deg0, weight: 2),
                 ExhibitionPieceSeed(pieceID: "JASTIP1-8", luggage: .carryOn, origin: GridCoordinate(x: 0, y: 0), rotation: .deg0, weight: 4)
             ]
-        case .case4:
-            [
-                ExhibitionPieceSeed(pieceID: "JASTIP1-3", luggage: .suitcase, origin: GridCoordinate(x: 0, y: 0), rotation: .deg0, weight: 3),
-                ExhibitionPieceSeed(pieceID: "JASTIP4-2", luggage: .suitcase, origin: GridCoordinate(x: 1, y: 0), rotation: .deg0, weight: 2),
-                ExhibitionPieceSeed(pieceID: "JASTIP5-3", luggage: .suitcase, origin: GridCoordinate(x: 1, y: 2), rotation: .deg0, weight: 3),
-                ExhibitionPieceSeed(pieceID: "JASTIP2-8", luggage: .carryOn, origin: GridCoordinate(x: 0, y: 0), rotation: .deg0, weight: 4)
-            ]
-        case .case5:
-            [
-                ExhibitionPieceSeed(pieceID: "JASTIP1-6", luggage: .suitcase, origin: GridCoordinate(x: 0, y: 0), rotation: .deg0, weight: 4),
-                ExhibitionPieceSeed(pieceID: "JASTIP3-2", luggage: .suitcase, origin: GridCoordinate(x: 0, y: 2), rotation: .deg0, weight: 2),
-                ExhibitionPieceSeed(pieceID: "JASTIP5-2", luggage: .suitcase, origin: GridCoordinate(x: 0, y: 4), rotation: .deg0, weight: 2),
-                ExhibitionPieceSeed(pieceID: "JASTIP4-8", luggage: .carryOn, origin: GridCoordinate(x: 0, y: 0), rotation: .deg0, weight: 4)
-            ]
         }
     }
 
@@ -91,8 +71,6 @@ enum ExhibitionScenario: Int, CaseIterable, Identifiable {
         case .case1: ["hannah", "molly", "billie", "jake"]
         case .case2: ["elliott", "hannah", "molly", "jude"]
         case .case3: ["roxanne", "billie", "jake", "enzo"]
-        case .case4: ["molly", "hannah", "lloyd", "diana"]
-        case .case5: ["hannah", "roxanne", "elliott", "enzo"]
         }
     }
 
@@ -104,17 +82,6 @@ enum ExhibitionScenario: Int, CaseIterable, Identifiable {
             allOrders.first { $0.orderKey == key }
         }
         guard sharedOrders.count == sharedOrderKeys.count else {
-            return nil
-        }
-
-        guard sharedOrders.allSatisfy({ order in
-            let descriptionsAllowMultiCellPieces = order.requirementItems.allSatisfy { item in
-                let description = item.shapeDescription.lowercased()
-                return !description.contains("single") && !description.contains("any")
-            }
-            let missingItemCount = order.itemStatuses(by: pieces).filter { !$0 }.count
-            return descriptionsAllowMultiCellPieces && missingItemCount == 1
-        }) else {
             return nil
         }
 
