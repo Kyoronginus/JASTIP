@@ -281,18 +281,24 @@ struct ScoringView: View {
             Text("Penalties")
                 .font(.system(size: 20, weight: .bold))
 
-            scoreDeltaRow(
-                label: "Dropped Items (\(droppedCount)x)",
-                points: -droppedPenalty
-            )
-            scoreDeltaRow(
-                label: "Overweight Baggage (\(overweightKg)kg)",
-                points: -overweightKg
-            )
-            scoreDeltaRow(
-                label: "Incomplete Personal Order (\(incompleteCount)x)",
-                points: -incompletePenalty
-            )
+            if viewModel.isSoloExhibition {
+                Text("No penalties in Exhibition")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(.secondary)
+            } else {
+                scoreDeltaRow(
+                    label: "Dropped Items (\(droppedCount)x)",
+                    points: -droppedPenalty
+                )
+                scoreDeltaRow(
+                    label: "Overweight Baggage (\(overweightKg)kg)",
+                    points: -overweightKg
+                )
+                scoreDeltaRow(
+                    label: "Incomplete Personal Order (\(incompleteCount)x)",
+                    points: -incompletePenalty
+                )
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

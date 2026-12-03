@@ -9,18 +9,12 @@ import Foundation
 
 enum AirlineCardCatalog {
     static let allCards: [AirlineCardModel] = [
-                AirlineCardModel(
-                    airlineName: "Honu Air",
-                    maxCapacityKg: 17,
-                    maxCarryOnKg: 5,
-                    departureTime: "10:00"
-                )
-//        AirlineCardModel(
-//            airlineName: "Honu Air",
-//            maxCapacityKg: 17,
-//            maxCarryOnKg: 5,
-//            departureTime: "14:00"
-//        ),
+        AirlineCardModel(
+            airlineName: "Honu Air",
+            maxCapacityKg: 17,
+            maxCarryOnKg: 5,
+            departureTime: "11:00"
+        )
 //        AirlineCardModel(
 //            airlineName: "Sakura Airlines",
 //            maxCapacityKg: 17,

@@ -21,9 +21,16 @@ struct ObjectiveView: View {
     @Bindable var viewModel: GameSessionViewModel
     var onDismissOverride: (() -> Void)? = nil
     
-    // 3 Order awal (Shared) membaca data yang sudah tersinkronisasi dari Firebase/ViewModel
+    // Shared orders are synchronized from Firebase/ViewModel.
     private var sharedOrders: [JastipOrderModel] {
         viewModel.sharedJastipOrders
+    }
+
+    private var initialPersonalOrders: [JastipOrderModel] {
+        let draftedOrderIDs = Set(
+            viewModel.personalDraftHistory.flatMap { $0.acceptedOrders.map(\.id) }
+        )
+        return viewModel.personalJastipOrders.filter { !draftedOrderIDs.contains($0.id) }
     }
     
     @State private var isConfirmingAddOrder: Bool = false
@@ -100,8 +107,12 @@ struct ObjectiveView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         
-                        // A. 3 SHARED JASTIP ORDERS AWAL
+                        // A. SHARED JASTIP ORDERS
                         ForEach(sharedOrders) { order in
+                            JastipChatBubble(order: validatedOrder(order))
+                        }
+
+                        ForEach(initialPersonalOrders) { order in
                             JastipChatBubble(order: validatedOrder(order))
                         }
                         
@@ -221,24 +232,26 @@ struct ObjectiveView: View {
     // MARK: - Subview: Bottom Action Bar
     private var bottomActionBar: some View {
         HStack(spacing: 10) {
-            if !viewModel.isDraftingObjective {
-                // TAMPILAN NORMAL (SELALU KEMBALI KE SINI SETELAH DRAFT SELESAI)
-                ZStack{
-                    Image("tfback")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 260)
-                    HStack{
-                        Spacer()
-                            .frame(width: 10)
-                        Text(actionBarPrompt)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(Color("TextActive"))
-                        Spacer()
-                    }
-                }
-                
-                .padding(.vertical, 10)
+            if viewModel.isSoloExhibition {
+                Text("Shared orders only")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(Color("TextActive"))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+            } else if !viewModel.isDraftingObjective {
+                Text(actionBarPrompt)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(Color("TextActive"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 48)
+                    .padding(.horizontal, 14)
+//                    .frame(height: 44)
+                    .background(
+                        Image("tfback")
+                            .resizable()
+                    )
                 Button {
                     if !isConfirmingAddOrder {
                         // Tap 1: Masuk mode konfirmasi
@@ -284,22 +297,19 @@ struct ObjectiveView: View {
                 .disabled(!viewModel.canUseTurnAction || !viewModel.isMyTurn)
             } else {
                 // TAMPILAN MODE DRAFTING (Saat memilih kartu)
-                ZStack{
-                    Image("tfback")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 260)
-                    HStack{
-                        Spacer()
-                            .frame(width: 10)
-                        Text(confirmationTemplateText)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(viewModel.selectedOrderIds.isEmpty ? Color("TextDisabled") : Color("TextActive"))
-                        Spacer()
-                    }
-                }
-                .padding(.vertical, 10)
-                
+                Text(confirmationTemplateText)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(viewModel.selectedOrderIds.isEmpty ? Color("TextDisabled") : Color("TextActive"))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 48)
+                    .padding(.horizontal, 14)
+                    .background(
+                        Image("tfback")
+                            .resizable()
+                    )
                 // Tombol Send / Accept Message
                 Button {
                     confirmSelectedDraftOrders()
@@ -352,8 +362,9 @@ struct ObjectiveView: View {
             playNotificationSound: true
         )
         
-        // Kumpulkan semua ID yang sudah pernah ada di shared atau di accepted history
+        // Kumpulkan semua ID yang sudah muncul agar kandidat tidak duplikat.
         var existingIds = Set(sharedOrders.map { $0.id })
+        existingIds.formUnion(viewModel.personalJastipOrders.map(\.id))
         for round in viewModel.personalDraftHistory {
             for order in round.acceptedOrders {
                 existingIds.insert(order.id)

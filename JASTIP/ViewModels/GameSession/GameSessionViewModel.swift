@@ -38,6 +38,7 @@ class GameSessionViewModel {
     var delayHours: Int = 0
     var isGameOver: Bool = false
     var isGameStarted: Bool = false
+    var isSoloExhibition: Bool = false
     var hasProceededToGame: Bool = false
     var hasSeenStoryboard: Bool = false
     var sharedJastipOrders: [JastipOrderModel] = JastipOrderCatalog.getRandomSharedOrders(count: 3)
@@ -84,6 +85,7 @@ class GameSessionViewModel {
     
     /// Mengecek apakah giliran sekarang adalah giliran HP ini
     var isMyTurn: Bool {
+        if isSoloExhibition { return true }
         guard let currentTurnPlayer else { return true }
         guard let myID = lobbyService.currentPlayerID else { return true }
         return currentTurnPlayer.id == myID
@@ -290,6 +292,7 @@ class GameSessionViewModel {
         isGameOver = false
         isBoarded = false
         isScoreSubmitted = false
+        isSoloExhibition = false
         hasProceededToGame = false
         hasSeenStoryboard = false
         triggeredUniqueEvents.removeAll()
@@ -318,6 +321,92 @@ class GameSessionViewModel {
         self.currentTurnIndex = 0
         self.daysToGo = 7
         self.roundAnimationPhase = .none
+    }
+
+    func startExhibitionScenario(_ scenario: ExhibitionScenario) {
+        lobbyService.errorMessage = nil
+        startNewGame()
+        isGameStarted = false
+        guard configureExhibitionScenario(scenario) else { return }
+        guard let orderSet = scenario.makeOrderSet(startingWith: allLuggagePieces) else {
+            lobbyService.errorMessage = "Could not create a playable exhibition order lineup."
+            return
+        }
+
+        airlineCard = scenario.airlineCard
+        sharedJastipOrders = orderSet.sharedOrders
+        personalJastipOrders.removeAll()
+        currentHour = scenario.startingHour
+        daysToGo = scenario.daysToGo
+        for (pieceID, weight) in scenario.additionalWeightOverrides {
+            pieceWeights[pieceID] = weight
+        }
+
+        turnOrder = [TurnPlayer(id: "solo-exhibition", name: currentPlayerStatus.name)]
+        currentTurnIndex = 0
+        isSoloExhibition = true
+        isGameStarted = true
+        hasProceededToGame = true
+        hasSeenStoryboard = true
+    }
+
+    private func configureExhibitionScenario(_ scenario: ExhibitionScenario) -> Bool {
+        let resolvedPieces = scenario.startingPieces.compactMap { seed -> (ExhibitionPieceSeed, PieceModel)? in
+            guard let piece = PieceCatalog.findPiece(by: seed.pieceID) else { return nil }
+            return (seed, piece)
+        }
+        guard resolvedPieces.count == scenario.startingPieces.count else {
+            lobbyService.errorMessage = "An exhibition scenario contains an unknown game piece."
+            return false
+        }
+
+        var nextSuitcaseGrid = LuggageGridModel.suitcase
+        var nextCarryOnGrid = LuggageGridModel.carryOn
+        var nextSuitWeight = 0
+        var nextCarryWeight = 0
+        var nextRevealedPieces: [RevealedPiece] = []
+
+        for (seed, piece) in resolvedPieces {
+            let currentGrid = seed.luggage == .suitcase ? nextSuitcaseGrid : nextCarryOnGrid
+            guard LuggagePlacementEngine.canPlace(
+                piece: piece,
+                at: seed.origin,
+                rotation: seed.rotation,
+                in: currentGrid
+            ) else {
+                lobbyService.errorMessage = "An exhibition scenario contains an invalid luggage layout."
+                return false
+            }
+
+            let placedPiece = PlacedPiece(
+                id: UUID(),
+                piece: piece,
+                origin: seed.origin,
+                rotation: seed.rotation,
+                assignedLuggage: seed.luggage
+            )
+            if seed.luggage == .suitcase {
+                nextSuitcaseGrid.placedPieces.append(placedPiece)
+                nextSuitWeight += seed.weight
+            } else {
+                nextCarryOnGrid.placedPieces.append(placedPiece)
+                nextCarryWeight += seed.weight
+            }
+            nextRevealedPieces.append(
+                RevealedPiece(piece: piece, weight: seed.weight, scannedBy: currentPlayerStatus.name)
+            )
+        }
+
+        suitcaseGrid = nextSuitcaseGrid
+        carryOnGrid = nextCarryOnGrid
+        suitWeight = nextSuitWeight
+        carryWeight = nextCarryWeight
+        revealedPieces = nextRevealedPieces
+        for seed in scenario.startingPieces {
+            pieceWeights[seed.pieceID] = seed.weight
+        }
+        actionsUsedThisTurn = 0
+        return true
     }
     
     func weight(for pieceId: String) -> Int {
@@ -799,7 +888,7 @@ class GameSessionViewModel {
     
     var incompletePersonalJastipOrders: [JastipOrderModel] {
         personalJastipOrders.filter { order in
-            !order.isFulfilled(by: allLuggagePieces)
+            order.isPersonal && !order.isFulfilled(by: allLuggagePieces)
         }
     }
 
@@ -835,7 +924,8 @@ class GameSessionViewModel {
     
     /// Total penalti (Dropped block + Overweight)
     var calculatedPenalty: Int {
-        droppedBlockKg + totalOverweightPenalty + totalIncompletePersonalPenalty
+        if isSoloExhibition { return 0 }
+        return droppedBlockKg + totalOverweightPenalty + totalIncompletePersonalPenalty
     }
     
     /// Daftar klasemen akhir seluruh pemain (diurutkan dari Total tertinggi)

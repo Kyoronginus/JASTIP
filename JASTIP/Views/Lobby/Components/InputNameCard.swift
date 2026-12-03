@@ -9,6 +9,7 @@ struct InputNameCard: View {
     @Binding var name: String
     var isHost: Bool
     var isLoading: Bool
+    var submitTitle: String? = nil
     var onSubmit: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -52,7 +53,7 @@ struct InputNameCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
             // Action Button
-            Button(isHost ? "Create Room" : "Join Room") {
+            Button(submitTitle ?? (isHost ? "Create Room" : "Join Room")) {
                 onSubmit()
             }
             .buttonStyle(PrimaryButtonStyle(isFullWidth: true))
